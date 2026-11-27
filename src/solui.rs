@@ -2,6 +2,8 @@
 #![allow(non_snake_case)]
 #![allow(unused)]
 
+use std::collections::HashMap;
+
 use tetra::graphics::text::{Font, Text};
 use tetra::graphics::mesh::{GeometryBuilder, Mesh, ShapeStyle, BorderRadii};
 use tetra::graphics::{self, Color, Rectangle, Texture, DrawParams};
@@ -10,9 +12,34 @@ use tetra::math::Vec2;
 use tetra::window;
 use tetra::{Context, ContextBuilder, State};
 
-fn noFunctionWarning(ctx: &mut Context) {
+pub type Callback = Box<dyn FnMut(&mut Context, &mut Commands)>;
+
+pub enum Command {
+    SetText(usize, String),
+    SetHidden(usize, bool),
+    SetColor(usize, Color),
+}
+#[derive(Default)]
+pub struct Commands {
+    queue: Vec<Command>,
+    values: HashMap<usize, String>,
+}
+impl Commands {
+    pub fn setText(&mut self, id: usize, text: impl Into<String>) {
+        self.queue.push(Command::SetText(id, text.into()));
+    }
+    pub fn setHidden(&mut self, id: usize, hidden: bool) {
+        self.queue.push(Command::SetHidden(id, hidden));
+    }
+    pub fn setColor(&mut self, id: usize, r: u8, g: u8, b: u8) {
+        self.queue.push(Command::SetColor(id, Color::rgb8(r, g, b)));
+    }
+}
+
+fn noFunctionWarning(_ctx: &mut Context, _cmds: &mut Commands) {
     println!("No function was set for this button!");
 }
+
 
 #[derive(Clone)]
 pub struct Coords {x: f32, y: f32, w: f32, h: f32,}
@@ -24,6 +51,7 @@ pub enum ItemTypes {
     Rect,
     Button,
     Text,
+    TextInput,
 }
 struct ElementConstr {
     coords: Coords,
@@ -33,7 +61,7 @@ struct ElementConstr {
     itemType: ItemTypes,
     hidden: bool,
     text: Option<String>,
-    func: Option<fn(&mut Context)>,
+    func: Option<Callback>,
 }
 
 struct Element {
@@ -73,8 +101,9 @@ impl Element {
     }
 }
 
-trait UiElement {
+pub trait UiElement {
     fn element(&self) -> &Element;
+    fn mutElem(&mut self) -> &mut Element;
     fn draw(&mut self, ctx: &mut Context) {
         if self.element().hidden {return;}
         self.element().draw(ctx);
@@ -88,10 +117,23 @@ trait UiElement {
         }
         false
     }
-    fn runFunc(&self, _ctx: &mut Context) {}
+    fn runFunc(&mut self, _ctx: &mut Context, _cmds: &mut Commands) {}
+
+    fn setText(&mut self, _ctx: &mut Context, _text: String) {}
+    fn setHidden(&mut self, hidden:bool) {
+        self.mutElem().hidden = hidden;
+    }
+    fn setColor(&mut self, color: Color) {
+        self.mutElem().color = color;
+    }
+
+    fn value(&self) -> Option<String> {None}
+    fn isInput(&self) -> bool {false}
+    fn setFocused(&mut self, _ctx: &mut Context, _focused: bool) {}
+    fn handleInput(&mut self, _ctx: &mut Context) {}
 }
 
-struct Rect {
+pub struct Rect {
     base: Element,
 }
 impl Rect { 
@@ -99,7 +141,10 @@ impl Rect {
         Rect {base: Element::new(ctx, crds, hollow, radius, color, hid)}
     } 
 }
-impl UiElement for Rect { fn element(&self) -> &Element { &self.base }}
+impl UiElement for Rect {
+    fn element(&self) -> &Element { &self.base }
+    fn mutElem(&mut self) -> &mut Element { &mut self.base }
+}
 
 struct TextElement {
     base: Element,
@@ -109,7 +154,7 @@ struct TextElement {
 impl TextElement {
     fn new(ctx: &mut Context, coords: Coords, hid: bool, text: String) -> TextElement {
         let e = Element::new(ctx, coords, None, None, Color::rgb8(255, 255, 255), hid);
-        let mut t = Text::new(text, Font::vector(ctx, "./resources/ComicSans.ttf", 24.0).expect("REASON"));
+        let mut t = Text::new(text, Font::vector(ctx, "./resources/ComicSans.ttf", 18.0).expect("REASON"));
         let b = t.get_bounds(ctx).unwrap();
         let textPos = Vec2::new(e.rect.x-b.width/2.0, e.rect.y-b.height/2.0);
         TextElement {
@@ -121,6 +166,7 @@ impl TextElement {
 }
 impl UiElement for TextElement { 
     fn element(&self) -> &Element { &self.base }
+    fn mutElem(&mut self) -> &mut Element { &mut self.base }
     fn draw(&mut self, ctx: &mut Context) {
         self.text.draw(ctx, self.textPos);
     }
@@ -129,33 +175,56 @@ impl UiElement for TextElement {
 struct Button {
     base: Element,
     text: TextElement,
-    func: fn(&mut Context),
+    func: Callback,
 }
 impl Button {
-    fn new(ctx: &mut Context, coords: Coords, hid: bool, text: String, func: Option<fn(&mut Context)>) -> Button {
+    fn new(ctx: &mut Context, coords: Coords, hid: bool, text: String, func: Option<Callback>) -> Button {
         let mut e = Element::new(ctx, coords.clone(), Some(2.0), Some(5.0), Color::rgb8(255, 255, 255), hid);
         e.clickable = true;
         let tPos = Coords {x: coords.x+coords.w/2.0, y: coords.y+coords.h/2.0, w: coords.w, h: coords.h};
         let t = TextElement::new(ctx, tPos, hid, text);
+        let f: Callback = match func {Some(f) => f, None => Box::new(noFunctionWarning),};
         Button {
             base: e,
             text: t,
-            func: func.unwrap_or(noFunctionWarning),
+            func: f,
         }
     }
 }
 impl UiElement for Button { 
     fn element(&self) -> &Element { &self.base }
+    fn mutElem(&mut self) -> &mut Element { &mut self.base }
     fn draw(&mut self, ctx: &mut Context) {
         self.element().draw(ctx);
         self.text.draw(ctx);
     }
-    fn runFunc(&self, ctx: &mut Context) { (&self.func)(ctx); }
+    fn runFunc(&mut self, ctx: &mut Context, cmds: &mut Commands) { (self.func)(ctx, cmds); }
+}
+
+struct TextInput {
+    base: Button,
+}
+impl TextInput {
+    fn new(ctx: &mut Context, coords: Coords, hid: bool) -> TextInput {
+        let f = |_: &mut Context, _: &mut Commands| {
+            println!("Focused text input!");
+        };
+        let b = Button::new(ctx, coords, hid, String::from("idk"), Some(Box::new(f)));
+        TextInput {
+            base: b,
+        }
+    }
+}
+impl UiElement for TextInput {
+    fn element(&self) -> &Element { &self.base.base }
+    fn mutElem(&mut self) -> &mut Element { &mut self.base.base }
+    fn runFunc(&mut self, ctx: &mut Context, cmds: &mut Commands) { (self.base.func)(ctx, cmds); }
 }
 
 pub struct GameState {
-    elements: Vec<Box<dyn UiElement>>,
+    pub elements: Vec<Box<dyn UiElement>>,
     pending: Vec<ElementConstr>,
+    commands: Commands,
     title: String,
     size: Vec<i32>,
 }
@@ -164,6 +233,7 @@ impl GameState {
         GameState {
             elements: Vec::new(),
             pending: Vec::new(),
+            commands: Commands::default(),
             title: String::from("My Solui Window"),
             size: vec![800, 600],
         }
@@ -177,7 +247,9 @@ impl GameState {
         self
     }
 
-    pub fn requestAdd(&mut self, crds: Vec<f32>, hollow: Option<f32>, radius: Option<f32>, color: Vec<u8>, hid: bool, iType: ItemTypes, text: Option<String>, func: Option<fn(&mut Context)>) {
+    pub fn commands(&mut self) -> &mut Commands { &mut self.commands }
+
+    pub fn requestAdd(&mut self, crds: Vec<f32>, hollow: Option<f32>, radius: Option<f32>, color: Vec<u8>, hid: bool, iType: ItemTypes, text: Option<String>, func: Option<Callback>) -> usize {
         let constructor = ElementConstr {
             coords: Coords{x: crds[0], y: crds[1], w: crds[2], h: crds[3]},
             color: Color::rgb8(color[0], color[1], color[2]),
@@ -189,6 +261,7 @@ impl GameState {
             text: text,
         };
         self.pending.push(constructor);
+        self.elements.len()+self.pending.len()-1
     }
 
     fn addElement(&mut self, ctx: &mut Context) {
@@ -198,9 +271,20 @@ impl GameState {
                     ItemTypes::Rect => Box::new(Rect::new(ctx, constr.coords, constr.hollow, constr.radius, constr.color, constr.hidden)),
                     ItemTypes::Button => Box::new(Button::new(ctx, constr.coords, constr.hidden, constr.text.unwrap_or(String::from("")), constr.func)),
                     ItemTypes::Text => Box::new(TextElement::new(ctx, constr.coords, constr.hidden, constr.text.unwrap_or(String::from("")))),
+                    ItemTypes::TextInput => Box::new(TextInput::new(ctx, constr.coords, constr.hidden)),
                     _ => Box::new(Rect::new(ctx, constr.coords, constr.hollow, constr.radius, constr.color, constr.hidden)),
                 }
             );
+        }
+    }
+
+    fn applyCommands(&mut self, ctx: &mut Context) {
+        for cmd in self.commands.queue.drain(..) {
+            match cmd {
+                Command::SetText(id, t) => {if let Some(e) = self.elements.get_mut(id) {e.setText(ctx, t);}}
+                Command::SetHidden(id, h) => {if let Some(e) = self.elements.get_mut(id) {e.setHidden(h);}}
+                Command::SetColor(id, c) => {if let Some(e) = self.elements.get_mut(id) {e.setColor(c);}}
+            }
         }
     }
 }
@@ -210,10 +294,15 @@ impl State for GameState {
             self.addElement(ctx);
         }
         if input::is_mouse_button_pressed(ctx, MouseButton::Left) {
-            let m = input::get_mouse_position(ctx);
-            for elem in &self.elements {
-                if elem.checkClick(ctx) {
-                    elem.runFunc(ctx);
+            self.commands.values.clear();
+            for (i, e) in self.elements.iter().enumerate() {
+                if let Some(v) = e.value() {
+                    self.commands.values.insert(i, v);
+                }
+            }
+            for elem in &mut self.elements {
+                if elem.isInput() && elem.checkClick(ctx) {
+                    elem.runFunc(ctx, &mut self.commands);
                 }
             }
         }
@@ -260,7 +349,7 @@ macro_rules! newElement {
         let mut hollow: Option<f32> = None;
         let mut radius: Option<f32> = None;
         let mut text: Option<String> = None;
-        let mut function: Option<fn(&mut tetra::Context)> = None;
+        let mut function: Option<Callback> = None;
         let mut color = vec![255, 255, 255];
         let mut hid = false;
         let mut iType = solui::ItemTypes::Rect;
@@ -270,7 +359,7 @@ macro_rules! newElement {
         )*
 
         $gState.requestAdd($coords, hollow, radius, color, hid, iType, text, function)
-    }};
+    }}
 }
 pub(crate) use newElement;
 

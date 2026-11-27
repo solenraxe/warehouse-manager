@@ -3,6 +3,7 @@
 #![allow(unused)]
 
 mod solui;
+use crate::solui::Callback;
 use std::collections::HashMap;
 
 #[derive(Debug)]
@@ -72,11 +73,19 @@ impl Warehouse {
 fn main() -> tetra::Result {
     let mut warehouse = Warehouse::new();
     warehouse.addItem(String::from("Screwdrivers"), Some(5), Some(Category::Tools));
+
+    let printItems = move |_: &mut tetra::Context| {
+        println!("{}", warehouse.formatItems());
+    };
     
     use solui::ItemTypes::*;
     let mut gState = solui::GameState::new().setTitle(String::from("Warehouse Manager"));
-    solui::newElement!(gState, vec![20.0, 20.0, 760.0, 560.0], radius = 10.0, hollow = 2.0);
-    solui::newElement!(gState, vec![400.0, 200.0, 50.0, 50.0], text = "we're beesting it".to_string(), itemType = Text);
-    solui::newElement!(gState, vec![300.0, 300.0, 200.0, 50.0], text = "i'm a button".to_string(), itemType = Button);
+
+    let mainWindowBox = solui::newElement!(gState, vec![10.0, 60.0, 780.0, 530.0], radius = 10.0, hollow = 2.0);
+    solui::newElement!(gState, vec![250.0, 350.0, 300.0, 200.0], radius = 5.0, hollow = 2.0);
+    solui::newElement!(gState, vec![400.0, 200.0, 50.0, 50.0], text = "My Warehouse:".to_string(), itemType = Text);
+    solui::newElement!(gState, vec![10.0, 10.0, 130.0, 40.0], text = "i'm a button".to_string(), itemType = Button);
+    solui::newElement!(gState, vec![330.0, 250.0, 140.0, 40.0], text = "Show Items".to_string(), itemType = Button);
+
     solui::start(gState)
 }
