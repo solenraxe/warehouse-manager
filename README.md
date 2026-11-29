@@ -1,3 +1,8 @@
+SUPPORTED OS : Linux
+| File | OS | Architecture |
+|-------|-------|--------------------|
+| warehouse-manager-linux-x86_64.tar.gz | Linux | x86_64 |
+
 TECH STACK:
 - Language : Rust (my beloved ❤️)
 - Libraries : Tetra (2D game library)
