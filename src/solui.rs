@@ -490,7 +490,18 @@ macro_rules! newElement {
 }
 pub(crate) use newElement;
 
+fn setWorkingDir() {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("resources").is_dir() {
+                let _ = std::env::set_current_dir(dir);
+            }
+        }
+    }
+}
+
 pub fn start(gState: GameState) -> tetra::Result {
+    setWorkingDir();
     let mut binding = ContextBuilder::new(&gState.title, gState.size[0], gState.size[1]);
     let ctxBuild = binding.quit_on_escape(true).show_mouse(true);
     let mut ctx = ctxBuild.build().expect("REASON");

@@ -57,8 +57,7 @@ jobs:
           SDL_LIB=$(find /usr/local -name 'libSDL3.so.0' | head -n1)
           echo "Bundling $SDL_LIB"
           cp -L "$SDL_LIB" dist/
-          # If your game loads files at runtime, include them:
-          # cp -r assets dist/
+          cp -r resources dist/
           tar czf $BIN_NAME-linux-x86_64.tar.gz -C dist .
 
       - name: Create Release
