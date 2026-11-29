@@ -22,9 +22,11 @@ This module handles everything tetra-related, such as the window itself, along w
 Using this module allows me to make other apps in Rust (I won't reuse it this was a failure) by simply copy-pasting the module and describing the U.I. elements and the window in the main file, making app creation faster and more fun.
 
 Here is a screenshot of the finished app:
+
 <img width="400" height="316" alt="image" src="https://github.com/user-attachments/assets/c6daf418-5d12-47fd-a94b-0cc66802aef1" />
 
 And a screenshot of the app before I let A.I. touch it, when it was almost finished:
-<img width="800" height="632" alt="image" src="https://github.com/user-attachments/assets/2a098cd0-331d-4cb8-a712-bc82bfbbe66c" />
+
+<img width="400" height="316" alt="image" src="https://github.com/user-attachments/assets/2a098cd0-331d-4cb8-a712-bc82bfbbe66c" />
 
 Have a good day!
