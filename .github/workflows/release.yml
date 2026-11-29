@@ -33,7 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Build
-        run: cargo build --release
+        run: RUSTFLAGS='-C link-args=-Wl,-rpath,$ORIGIN' cargo build --release
 
       - name: Package
         run: |
