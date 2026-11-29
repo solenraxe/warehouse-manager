@@ -5,10 +5,13 @@ on:
     tags:
       - 'v*'
 
+env:
+  BIN_NAME: warehouse-manager   # must match your Cargo package/binary name
+  SDL_TAG: release-3.2.24
+
 jobs:
   build-linux:
-    runs-on: ubuntu-latest
-    container: ubuntu:24.04
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
@@ -16,35 +19,49 @@ jobs:
 
       - name: Install system deps
         run: |
-          apt-get update
-          apt-get install -y build-essential cmake pkg-config \
-            libasound2-dev libudev-dev libgl1-mesa-dev \
-            libx11-dev libxext-dev curl
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config git curl \
+            libasound2-dev libpulse-dev libudev-dev libdbus-1-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+            libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev \
+            libxfixes-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev
 
       - name: Build SDL3
         run: |
-          git clone --depth 1 --branch release-3.2.24 \
-            https://github.com/libsdl-org/SDL.git /tmp/SDL
+          git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git /tmp/SDL
           cd /tmp/SDL
-          cmake -B build -DSDL_SHARED=ON
-          cmake --build build -j
-          cmake --install build
-          ldconfig
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build build -j"$(nproc)"
+          sudo cmake --install build
+          sudo ldconfig
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build
-        run: RUSTFLAGS='-C link-args=-Wl,-rpath,$ORIGIN' cargo build --release
+        env:
+          RUSTFLAGS: '-C link-args=-Wl,-rpath,$ORIGIN'
+        run: cargo build --release
+
+      - name: Check linking
+        run: |
+          ldd target/release/$BIN_NAME | grep -i sdl || true
+          readelf -d target/release/$BIN_NAME | grep -Ei 'rpath|runpath'
 
       - name: Package
         run: |
           mkdir -p dist
-          cp target/release/warehouse-manager dist/
-          cp -L /usr/local/lib/libSDL3.so.0 dist/
-          tar czf warehouse-manager-linux-x86_64.tar.gz -C dist .
+          cp target/release/$BIN_NAME dist/
+          SDL_LIB=$(find /usr/local -name 'libSDL3.so.0' | head -n1)
+          echo "Bundling $SDL_LIB"
+          cp -L "$SDL_LIB" dist/
+          # If your game loads files at runtime, include them:
+          # cp -r assets dist/
+          tar czf $BIN_NAME-linux-x86_64.tar.gz -C dist .
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          files: warehouse-manager-linux-x86_64.tar.gz
+          files: ${{ env.BIN_NAME }}-linux-x86_64.tar.gz
