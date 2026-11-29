@@ -39,7 +39,7 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/warehouse-manager dist/
-          cp /usr/local/lib/libSDL3.so* dist/
+          cp -L /usr/local/lib/libSDL3.so.0 dist/
           tar czf warehouse-manager-linux-x86_64.tar.gz -C dist .
 
       - name: Create Release
