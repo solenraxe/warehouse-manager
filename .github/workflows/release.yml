@@ -14,7 +14,18 @@ jobs:
       - name: Install system deps
         run: |
           sudo apt update
-          sudo apt install -y libasound2-dev libudev-dev
+          sudo apt install -y build-essential cmake pkg-config \
+            libasound2-dev libudev-dev libgl1-mesa-dev
+
+      - name: Build SDL3
+        run: |
+          git clone --depth 1 --branch release-3.2.24 \
+            https://github.com/libsdl-org/SDL.git /tmp/SDL
+          cd /tmp/SDL
+          cmake -B build -DSDL_SHARED=ON
+          cmake --build build -j
+          sudo cmake --install build
+          sudo ldconfig
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -25,7 +36,7 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/warehouse-manager dist/
-          tar czf your-game-linux-x86_64.tar.gz -C dist .
+          tar czf warehouse-manager-linux-x86_64.tar.gz -C dist .
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
