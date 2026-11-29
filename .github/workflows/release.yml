@@ -15,7 +15,8 @@ jobs:
         run: |
           sudo apt update
           sudo apt install -y build-essential cmake pkg-config \
-            libasound2-dev libudev-dev libgl1-mesa-dev
+            libasound2-dev libudev-dev libgl1-mesa-dev \
+            libx11-dev libxext-dev
 
       - name: Build SDL3
         run: |
