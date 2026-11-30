@@ -8,6 +8,12 @@ TECH STACK:
 - Libraries : Tetra (2D game library)
 - IDE : VS Codium (though Hackatime says bash too for some reason?)
 
+SETUP STEPS:
+ 1. Go to the [release page](https://github.com/solenraxe/warehouse-manager/releases/tag/v0.0.0)
+2. Download the .tar.gz (Linux)
+3. Double-click on the downloaded file and click "exctract", this will make 2 files, the SDL3 library and the binary.
+4. Double-click on the binary to launch the app, everything should work!
+
 A.I. Usage Declaration :
 - I had not used A.I. before my 1-2 last commits (before the Text Input and Frontend)
 - I used an A.I. generated files called solui_ai.rs as a base for making the Text Input struct work, which is why it appears on Hackatime (and 15 minutes were somehow counted on it?).
